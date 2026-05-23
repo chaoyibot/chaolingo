@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="styles/game.css">
+  <title>🎴 ChaoLingo 词汇游戏</title>
+</head>
+<body>
+  <div id="app" class="game-container">
+    <header class="game-header">
+      <h1>🎴 词汇定级</h1>
+      <div class="game-progress">
+        <span id="currentCard">0</span> / <span id="totalCards">30</span>
+      </div>
+      <div class="game-level-indicator">
+        当前水平: <span id="gameLevel">B1</span>
+      </div>
+    </header>
+
+    <div class="game-intro" id="gameIntro">
+      <div class="intro-content">
+        <h2>📚 让我们测测你的词汇量</h2>
+        <p>看到单词后，选择你是否认识它</p>
+        <p class="hint">连对 3 个升一级，答错降一级，约 30-50 题完成定级</p>
+        <button id="startGame" class="btn-primary">开始测试 🚀</button>
+      </div>
+    </div>
+
+    <div class="card-area" id="cardArea" style="display: none;">
+      <div class="card-wrapper">
+        <div class="card-inner" id="cardInner">
+          <div class="card-front">
+            <div class="word-display" id="wordDisplay">sophisticated</div>
+            <div class="word-level-badge" id="wordLevelBadge">B2</div>
+          </div>
+          <div class="card-back" id="cardBack" style="display: none;">
+            <div class="meaning-display" id="meaningDisplay">复杂的</div>
+            <div class="example-display" id="exampleDisplay">a sophisticated system</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-actions" id="cardActions">
+        <button id="knownBtn" class="btn-known">😊 认识</button>
+        <button id="unknownBtn" class="btn-unknown">🤔 不认识</button>
+        <button id="showMeaningBtn" class="btn-hint">💡 提示</button>
+      </div>
+    </div>
+
+    <div class="game-result" id="gameResult" style="display: none;">
+      <div class="result-content">
+        <h2>🎉 定级完成！</h2>
+        <div class="result-level">
+          你的词汇水平: <span id="resultLevel">B1</span>
+        </div>
+        <div class="result-stats">
+          <div class="result-item">
+            <span>回答数:</span> <span id="resultTotal">0</span>
+          </div>
+          <div class="result-item">
+            <span>认识:</span> <span id="resultKnown">0</span>
+          </div>
+          <div class="result-item">
+            <span>不认识:</span> <span id="resultUnknown">0</span>
+          </div>
+        </div>
+        <div class="result-actions">
+          <button id="saveResult" class="btn-primary">保存并开始阅读 📖</button>
+          <button id="retryGame" class="btn-secondary">重新测试 🔄</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="batch-learn-area" id="batchLearnArea" style="display: none;">
+      <header class="batch-header">
+        <h2>📥 本页生词学习</h2>
+        <span id="batchCount">共 12 个生词</span>
+      </header>
+      <div class="batch-progress">
+        <span id="batchCurrent">1</span> / <span id="batchTotal">12</span>
+      </div>
+      <div class="card-wrapper mini-card">
+        <div class="word-display" id="batchWord">sophisticated</div>
+        <div class="meaning-display" id="batchMeaning">复杂的</div>
+      </div>
+      <div class="card-actions">
+        <button id="batchKnownBtn" class="btn-known">😊 认识</button>
+        <button id="batchUnknownBtn" class="btn-unknown">🤔 还不认识</button>
+      </div>
+    </div>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>

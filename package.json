@@ -1,0 +1,28 @@
+{
+  "name": "chaolingo",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "SR Reader - 智能生词阅读浏览器插件，自动识别不认识的英文单词并标注中文释义",
+  "private": true,
+  "scripts": {
+    "dev": "rollup -c --watch",
+    "build": "rollup -c",
+    "test": "jest",
+    "lint": "eslint src/",
+    "clean": "rm -rf dist/"
+  },
+  "devDependencies": {
+    "@rollup/plugin-commonjs": "^28.0.0",
+    "@rollup/plugin-html": "^2.0.0",
+    "@rollup/plugin-node-resolve": "^16.0.0",
+    "@rollup/plugin-typescript": "^12.0.0",
+    "@types/chrome": "^0.0.280",
+    "@types/jest": "^29.5.0",
+    "jest": "^29.7.0",
+    "rollup": "^4.0.0",
+    "rollup-plugin-copy": "^3.5.0",
+    "ts-jest": "^29.2.0",
+    "tslib": "^2.8.1",
+    "typescript": "^5.6.0"
+  }
+}

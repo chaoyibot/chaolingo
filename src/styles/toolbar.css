@@ -1,0 +1,9 @@
+/**
+ * ChaoLingo - Toolbar Styles
+ * Global styles for the floating toolbar.
+ * Most styles are inlined via Shadow DOM; this file provides
+ * minimal fallback/global overrides.
+ */
+
+/* Nothing needed here - toolbar uses Shadow DOM for full isolation */
+/* This file exists for the manifest reference and potential future use */
