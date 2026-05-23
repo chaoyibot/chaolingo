@@ -173,30 +173,33 @@ export function annotateBatch(
 
 /**
  * Remove all annotation elements from the DOM tree.
+ * - .cl-annotation / .cl-ruby: restored as raw text (the original word).
+ * - .cl-translation: removed COMPLETELY — its text "(翻译)" must NOT leak
+ *   into the DOM, otherwise the next applyAnnotations() re-finds the word
+ *   in the merged text and adds a duplicate translation (the bug).
  */
 export function removeAnnotations(root: Node = document): void {
-  const selectors = [
-    `.${ANNOTATION_CLASS}`,
-    `.${RUBY_CLASS}`,
-    '.cl-translation',
-  ];
-
   const rootEl = root instanceof Document ? root.body : (root as HTMLElement);
   if (!rootEl) return;
 
-  for (const selector of selectors) {
-    const elements = rootEl.querySelectorAll(selector);
-    for (const el of elements) {
+  // Step 1: Remove .cl-translation elements entirely (no text preservation)
+  for (const el of rootEl.querySelectorAll('.cl-translation')) {
+    el.remove();
+  }
+
+  // Step 2: Restore .cl-annotation / .cl-ruby spans to plain text
+  for (const selector of [`.${ANNOTATION_CLASS}`, `.${RUBY_CLASS}`]) {
+    for (const el of rootEl.querySelectorAll(selector)) {
       const parent = el.parentNode;
       if (parent) {
-        // Replace the annotation element with its text content
         const textNode = document.createTextNode(el.textContent || '');
         parent.replaceChild(textNode, el);
-        // Normalize to merge adjacent text nodes
-        parent.normalize();
       }
     }
   }
+
+  // Step 3: Normalize to merge adjacent text nodes back together
+  rootEl.normalize();
 
   // Reset tracking
   // (can't clear WeakSet, but old references will be GC'd)

@@ -30,6 +30,9 @@ const todayLearnedEl = $('todayLearned');
 const openDashboard = $('openDashboard');
 const openGame = $('openGame');
 const resetLevelBtn = $('resetLevel');
+const aiApiKey = $('aiApiKey') as HTMLInputElement;
+const saveAiKey = $('saveAiKey');
+const aiStatus = $('aiStatus');
 
 // --- State ---
 let currentLevel: Level = 'B1';
@@ -132,6 +135,35 @@ toggleTranslation.addEventListener('change', () => {
   });
 });
 
+// --- AI Key Management ---
+function loadAiStatus(): void {
+  chrome.runtime.sendMessage({ type: 'GET_AI_STATUS' }, (r) => {
+    if (r?.success) {
+      const d = r.data as { hasKey: boolean; cacheSize: number; keyPreview: string };
+      if (d.hasKey) {
+        aiStatus.textContent = `✅ API Key 已配置 (${d.keyPreview})  · 缓存 ${d.cacheSize} 词`;
+        aiApiKey.placeholder = '输入新 Key 以替换';
+      } else {
+        aiStatus.textContent = '⚠️ 未配置 API Key，AI 翻译不可用';
+      }
+    }
+  });
+}
+
+saveAiKey.addEventListener('click', () => {
+  const key = aiApiKey.value.trim();
+  if (!key) { aiStatus.textContent = '⚠️ 请输入 API Key'; return; }
+  chrome.runtime.sendMessage({ type: 'SET_AI_API_KEY', payload: { key } }, (r) => {
+    if (r?.success) {
+      aiStatus.textContent = '✅ API Key 已保存';
+      aiApiKey.value = '';
+      loadAiStatus();
+    } else {
+      aiStatus.textContent = '❌ 保存失败: ' + (r?.error || 'unknown');
+    }
+  });
+});
+
 // --- Navigation ---
 openDashboard.addEventListener('click', () => {
   chrome.tabs.create({ url: chrome.runtime.getURL('dashboard.html') });
@@ -186,6 +218,7 @@ document.addEventListener('DOMContentLoaded', () => {
   loadLevel();
   loadStats();
   loadTranslationToggle();
+  loadAiStatus();
 });
 
 // --- Listen for storage changes from background ---

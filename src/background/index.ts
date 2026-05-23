@@ -13,6 +13,100 @@ import {
   WordEntry,
 } from '../storage/unknown-words';
 import { getLevel, setLevel, recordLearnedToday, getTodayLearned, getTotalLearned } from '../storage/stats';
+import { getCachedTranslations, saveTranslations, getCacheSize } from '../storage/ai-translations';
+
+// ─── DeepSeek AI Translation ──────────────────────────────────────────────────
+
+const DEEPSEEK_URL = 'https://api.deepseek.com/v1/chat/completions';
+
+async function getApiKey(): Promise<string> {
+  const result = await chrome.storage.local.get('chaolingo_deepseek_key');
+  return (result['chaolingo_deepseek_key'] as string) || '';
+}
+
+export async function setApiKey(key: string): Promise<void> {
+  await chrome.storage.local.set({ chaolingo_deepseek_key: key });
+}
+
+/**
+ * Batch translate words via DeepSeek.
+ * Returns a map of word → translation for words that DeepSeek successfully translated.
+ */
+async function batchAiTranslate(words: string[]): Promise<Record<string, string>> {
+  if (words.length === 0) return {};
+
+  const apiKey = await getApiKey();
+  if (!apiKey) return {};
+
+  // Split into chunks of 50 to avoid token limits
+  const chunks: string[][] = [];
+  for (let i = 0; i < words.length; i += 50) {
+    chunks.push(words.slice(i, i + 50));
+  }
+
+  const result: Record<string, string> = {};
+
+  for (const chunk of chunks) {
+    try {
+      const wordList = chunk.map(w => `"${w}"`).join(', ');
+      const prompt = `Translate the following English words to Chinese. Return ONLY a JSON object where keys are the original words and values are the Chinese translations. No markdown, no explanation, no extra text.\n\nWords: [${wordList}]`;
+
+      const response = await fetch(DEEPSEEK_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: 'deepseek-chat',
+          messages: [
+            { role: 'system', content: 'You are a precise English-Chinese translator. Return ONLY valid JSON. No markdown.' },
+            { role: 'user', content: prompt },
+          ],
+          temperature: 0.1,
+          max_tokens: 2000,
+        }),
+      });
+
+      if (!response.ok) {
+        console.warn(`[ChaoLingo] DeepSeek API error: ${response.status}`);
+        continue;
+      }
+
+      const data = await response.json();
+      const content = data?.choices?.[0]?.message?.content?.trim() || '';
+
+      // Try to parse as JSON
+      try {
+        // Strip markdown code fences if present
+        const jsonStr = content.replace(/^```(?:json)?\s*/, '').replace(/\s*```$/, '');
+        const parsed = JSON.parse(jsonStr);
+        for (const [word, trans] of Object.entries(parsed)) {
+          if (typeof trans === 'string' && trans.length > 0) {
+            result[word.toLowerCase().trim()] = trans;
+          }
+        }
+      } catch {
+        // If JSON parsing fails, try line-by-line extraction
+        for (const line of content.split('\n')) {
+          const match = line.match(/"([^"]+)"\s*[:：]\s*"([^"]+)"/);
+          if (match) {
+            result[match[1].toLowerCase().trim()] = match[2];
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[ChaoLingo] AI translate chunk error:', err);
+    }
+
+    // Small delay between chunks to avoid rate limits
+    if (chunks.length > 1) {
+      await new Promise(r => setTimeout(r, 200));
+    }
+  }
+
+  return result;
+}
 
 // ─── Message Types ───────────────────────────────────────────────────────────
 
@@ -155,10 +249,11 @@ async function handleMessage(message: MessageRequest): Promise<MessageResponse> 
 
       const unknownWords: Array<{ word: string; translation: string }> = [];
       const knownWords: string[] = [];
+      const untranslated: string[] = [];
 
+      // Phase 1: Built-in lexicon + known filter
       for (const rawWord of wordList) {
         const word = rawWord.toLowerCase().trim();
-        // Skip very short words, pure numbers, etc.
         if (word.length < 2 || /^[0-9\s.,!?;:()\-"'\[\]]+$/.test(word)) continue;
 
         if (knownSet.has(word)) {
@@ -166,6 +261,34 @@ async function handleMessage(message: MessageRequest): Promise<MessageResponse> 
         } else {
           const translation = lookupWord(word);
           unknownWords.push({ word, translation: translation || '' });
+          if (!translation) untranslated.push(word);
+        }
+      }
+
+      // Phase 2: AI translation for words not in built-in lexicon
+      if (untranslated.length > 0) {
+        // Check cache first
+        const cacheHits = await getCachedTranslations(untranslated);
+        const stillNeed = untranslated.filter(w => !cacheHits.has(w));
+
+        // Apply cache hits
+        for (const uw of unknownWords) {
+          if (!uw.translation && cacheHits.has(uw.word)) {
+            uw.translation = cacheHits.get(uw.word)!;
+          }
+        }
+
+        // Call DeepSeek for remaining
+        if (stillNeed.length > 0) {
+          const aiResults = await batchAiTranslate(stillNeed);
+          if (Object.keys(aiResults).length > 0) {
+            await saveTranslations(aiResults);
+            for (const uw of unknownWords) {
+              if (!uw.translation && aiResults[uw.word]) {
+                uw.translation = aiResults[uw.word];
+              }
+            }
+          }
         }
       }
 
@@ -230,6 +353,38 @@ async function handleMessage(message: MessageRequest): Promise<MessageResponse> 
       const count = (payload?.count as number) || 1;
       await recordLearnedToday(count);
       return { success: true };
+    }
+
+    // ── Popup ────────────────────────────────────────────────────────────
+    case 'OPEN_POPUP': {
+      try {
+        await chrome.action.openPopup();
+        return { success: true };
+      } catch {
+        await chrome.tabs.create({ url: chrome.runtime.getURL('popup.html') });
+        return { success: true };
+      }
+    }
+
+    // ── AI Translation ──────────────────────────────────────────────────
+    case 'SET_AI_API_KEY': {
+      const key = payload?.key as string;
+      if (!key) return { success: false, error: 'Missing API key' };
+      await setApiKey(key);
+      return { success: true, data: 'API key saved' };
+    }
+
+    case 'GET_AI_STATUS': {
+      const apiKey = await getApiKey();
+      const cacheSize = await getCacheSize();
+      return {
+        success: true,
+        data: {
+          hasKey: !!apiKey,
+          cacheSize,
+          keyPreview: apiKey ? apiKey.slice(0, 8) + '...' : '',
+        },
+      };
     }
 
     default:

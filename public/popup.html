@@ -45,6 +45,22 @@
       </div>
     </section>
 
+    <!-- AI Translation Settings -->
+    <section class="level-section" style="margin-bottom: 6px;">
+      <label>🤖 AI 翻译</label>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <input type="password" id="aiApiKey" 
+          placeholder="输入 DeepSeek API Key"
+          style="flex:1;padding:6px 10px;border:1px solid var(--border-glass);border-radius:6px;
+                 background:var(--bg-card);color:var(--text-primary);font-size:11px;font-family:inherit;">
+        <button id="saveAiKey"
+          style="padding:6px 10px;border:none;border-radius:6px;background:var(--accent);color:#fff;cursor:pointer;font-size:11px;">
+          保存
+        </button>
+      </div>
+      <div id="aiStatus" style="font-size:10px;color:var(--text-muted);margin-top:4px;"></div>
+    </section>
+
     <footer class="popup-footer">
       <button id="openDashboard">📊 本页看板</button>
       <button id="openGame">🎴 词汇游戏</button>
