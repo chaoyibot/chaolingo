@@ -2,7 +2,6 @@ import typescript from '@rollup/plugin-typescript';
 import resolve from '@rollup/plugin-node-resolve';
 import commonjs from '@rollup/plugin-commonjs';
 import copy from 'rollup-plugin-copy';
-import { nodeResolve } from '@rollup/plugin-node-resolve';
 
 const production = !process.env.ROLLUP_WATCH;
 
@@ -75,6 +74,27 @@ export default [
       typescript({ tsconfig: './tsconfig.json' }),
       resolve({ browser: true }),
       commonjs(),
+    ],
+  },
+  // Copy static assets to dist/ (manifest, HTML, styles, icons, fonts)
+  {
+    input: 'src/empty-stub.ts',
+    output: {
+      file: 'dist/__stub.js',
+      format: 'esm',
+    },
+    plugins: [
+      copy({
+        targets: [
+          { src: 'manifest.json', dest: 'dist' },
+          { src: 'public/popup.html', dest: 'dist', rename: 'popup.html' },
+          { src: 'public/game.html', dest: 'dist', rename: 'game.html' },
+          { src: 'public/dashboard.html', dest: 'dist', rename: 'dashboard.html' },
+          { src: 'public/icons/**/*', dest: 'dist/icons' },
+          { src: 'src/styles/**/*', dest: 'dist/styles' },
+        ],
+        hook: 'buildEnd',
+      }),
     ],
   },
 ];

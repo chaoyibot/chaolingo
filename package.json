@@ -6,7 +6,7 @@
   "private": true,
   "scripts": {
     "dev": "rollup -c --watch",
-    "build": "rollup -c",
+    "build": "rollup -c && rm -f dist/__stub.js",
     "test": "jest",
     "lint": "eslint src/",
     "clean": "rm -rf dist/"

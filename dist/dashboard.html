@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="styles/dashboard.css">
+  <title>📊 ChaoLingo 本页词汇看板</title>
+</head>
+<body>
+  <div id="app" class="dashboard-container">
+    <header class="dashboard-header">
+      <h1>📊 本页词汇分析</h1>
+      <button id="refreshAnalysis" class="btn-icon">🔄 刷新</button>
+    </header>
+
+    <section class="overview-cards">
+      <div class="overview-card total">
+        <div class="card-label">总词汇</div>
+        <div class="card-value" id="totalWords">0</div>
+      </div>
+      <div class="overview-card unique">
+        <div class="card-label">不重复单词</div>
+        <div class="card-value" id="uniqueWords">0</div>
+      </div>
+      <div class="overview-card known">
+        <div class="card-label">✅ 熟词</div>
+        <div class="card-value" id="knownWords">0</div>
+      </div>
+      <div class="overview-card unknown">
+        <div class="card-label">❌ 生词</div>
+        <div class="card-value" id="unknownWords">0</div>
+      </div>
+    </section>
+
+    <section class="coverage-section">
+      <h2>📈 词汇覆盖</h2>
+      <div class="coverage-bar">
+        <div class="coverage-fill" id="coverageFill" style="width: 0%"></div>
+      </div>
+      <div class="coverage-text">
+        已知词汇覆盖 <span id="coveragePercent">0</span>% 的页面
+      </div>
+      <div class="suggested-level">
+        建议阅读水平: <span id="suggestedLevel">-</span>
+      </div>
+    </section>
+
+    <section class="distribution-section">
+      <h2>🎯 难度分布</h2>
+      <div class="distribution-chart" id="distributionChart">
+        <div class="dist-bar-row">
+          <span class="dist-label">A1</span>
+          <div class="dist-track">
+            <div class="dist-fill" id="distA1" style="width: 0%"></div>
+          </div>
+          <span class="dist-count" id="countA1">0</span>
+        </div>
+        <div class="dist-bar-row">
+          <span class="dist-label">A2</span>
+          <div class="dist-track">
+            <div class="dist-fill" id="distA2" style="width: 0%"></div>
+          </div>
+          <span class="dist-count" id="countA2">0</span>
+        </div>
+        <div class="dist-bar-row">
+          <span class="dist-label">B1</span>
+          <div class="dist-track">
+            <div class="dist-fill" id="distB1" style="width: 0%"></div>
+          </div>
+          <span class="dist-count" id="countB1">0</span>
+        </div>
+        <div class="dist-bar-row">
+          <span class="dist-label">B2</span>
+          <div class="dist-track">
+            <div class="dist-fill" id="distB2" style="width: 0%"></div>
+          </div>
+          <span class="dist-count" id="countB2">0</span>
+        </div>
+        <div class="dist-bar-row">
+          <span class="dist-label">C1</span>
+          <div class="dist-track">
+            <div class="dist-fill" id="distC1" style="width: 0%"></div>
+          </div>
+          <span class="dist-count" id="countC1">0</span>
+        </div>
+        <div class="dist-bar-row">
+          <span class="dist-label">C2</span>
+          <div class="dist-track">
+            <div class="dist-fill" id="distC2" style="width: 0%"></div>
+          </div>
+          <span class="dist-count" id="countC2">0</span>
+        </div>
+        <div class="dist-bar-row">
+          <span class="dist-label">未分级</span>
+          <div class="dist-track">
+            <div class="dist-fill unranked" id="distUnranked" style="width: 0%"></div>
+          </div>
+          <span class="dist-count" id="countUnranked">0</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="actions-section">
+      <h2>🎯 操作</h2>
+      <div class="action-buttons">
+        <button id="importToGame" class="btn-primary btn-large">
+          🎴 将生词导入卡片游戏
+        </button>
+        <div class="action-hint" id="importHint">
+          当前页面有 <span id="importCount">0</span> 个生词可学习
+        </div>
+      </div>
+    </section>
+
+    <section class="wordlist-section">
+      <h2>📋 本页生词列表</h2>
+      <div class="wordlist-controls">
+        <button id="showUnknownOnly" class="btn-filter active">生词</button>
+        <button id="showAll" class="btn-filter">全部</button>
+        <input type="text" id="wordSearch" placeholder="搜索单词..." class="search-input">
+      </div>
+      <div class="wordlist" id="wordList">
+        <!-- 动态渲染 -->
+      </div>
+    </section>
+  </div>
+  <script src="dashboard.js"></script>
+</body>
+</html>

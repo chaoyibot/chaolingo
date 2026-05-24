@@ -1,0 +1,60 @@
+/* ChaoLingo 行内标注样式 */
+/* 目标: sophisticated(复杂的), 保持句子可读性 */
+
+/* 被标注的单词本身 - 加下划线微提示 */
+.cl-annotation {
+  background: transparent;
+  cursor: help;
+  border-bottom: 1px dashed rgba(37, 99, 235, 0.3);
+  padding: 0 1px;
+}
+
+.cl-annotation:hover {
+  border-bottom-color: #2563eb;
+  background: rgba(37, 99, 235, 0.05);
+}
+
+/* 翻译文本 - 跟在单词后面，灰色小字行内显示 */
+.cl-translation {
+  font-size: 0.75em;
+  color: #2563eb;
+  opacity: 0.75;
+  margin: 0 2px 0 1px;
+  font-weight: 400;
+  white-space: nowrap;
+  transition: opacity 0.2s;
+}
+
+.cl-annotation:hover + .cl-translation {
+  opacity: 1;
+  color: #1d4ed8;
+}
+
+/* 暗色主题适配 */
+@media (prefers-color-scheme: dark) {
+  .cl-annotation {
+    border-bottom-color: rgba(96, 165, 250, 0.4);
+  }
+  .cl-translation {
+    color: #60a5fa;
+    opacity: 0.8;
+  }
+  .cl-annotation:hover {
+    background: rgba(96, 165, 250, 0.08);
+    border-bottom-color: #60a5fa;
+  }
+  .cl-annotation:hover + .cl-translation {
+    color: #93c5fd;
+    opacity: 1;
+  }
+}
+
+/* 打印时隐藏翻译 */
+@media print {
+  .cl-translation {
+    display: none;
+  }
+  .cl-annotation {
+    border-bottom: none;
+  }
+}

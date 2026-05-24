@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="styles/popup.css">
+</head>
+<body>
+  <div id="app">
+    <header class="popup-header">
+      <h1>📖 ChaoLingo</h1>
+      <label class="toggle">
+        <input type="checkbox" id="toggleTranslation">
+        <span class="toggle-label">翻译模式</span>
+      </label>
+    </header>
+    
+    <section class="level-section">
+      <label>词汇水平</label>
+      <div class="level-controls">
+        <button id="levelDown">−</button>
+        <span id="currentLevel">B1</span>
+        <button id="levelUp">+</button>
+      </div>
+      <div class="level-bar">
+        <div class="level-fill" id="levelFill" style="width: 40%"></div>
+      </div>
+      <div class="level-labels">
+        <span>A1</span><span>A2</span><span>B1</span><span>B2</span><span>C1</span><span>C2</span>
+      </div>
+    </section>
+
+    <section class="stats-section">
+      <div class="stat-item">
+        <span class="stat-label">熟词</span>
+        <span class="stat-value" id="knownCount">0</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">生词</span>
+        <span class="stat-value" id="unknownCount">0</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">今日学习</span>
+        <span class="stat-value" id="todayLearned">0</span>
+      </div>
+    </section>
+
+    <!-- AI Translation Settings -->
+    <section class="level-section" style="margin-bottom: 6px;">
+      <label>🤖 AI 翻译</label>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <input type="password" id="aiApiKey" 
+          placeholder="输入 DeepSeek API Key"
+          style="flex:1;padding:6px 10px;border:1px solid var(--border-glass);border-radius:6px;
+                 background:var(--bg-card);color:var(--text-primary);font-size:11px;font-family:inherit;">
+        <button id="saveAiKey"
+          style="padding:6px 10px;border:none;border-radius:6px;background:var(--accent);color:#fff;cursor:pointer;font-size:11px;">
+          保存
+        </button>
+      </div>
+      <div id="aiStatus" style="font-size:10px;color:var(--text-muted);margin-top:4px;"></div>
+    </section>
+
+    <footer class="popup-footer">
+      <button id="openDashboard">📊 本页看板</button>
+      <button id="openGame">🎴 词汇游戏</button>
+      <button id="resetLevel">🔄 重新定级</button>
+    </footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
