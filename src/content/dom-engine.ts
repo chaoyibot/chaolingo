@@ -127,7 +127,8 @@ export function traverseTextNodes(root: Node): TextNodeInfo[] {
       // Handle Shadow DOM (open mode)
       if (el.shadowRoot && el.shadowRoot.mode === 'open') {
         walk(el.shadowRoot);
-        return;
+        // 修复：不 return —— 有 shadowRoot 的元素（如自定义组件）的
+        // light DOM 子节点里也可能有可见文本，必须继续遍历
       }
     }
 

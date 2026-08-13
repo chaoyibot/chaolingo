@@ -52,8 +52,8 @@ export class WordMatcher {
       return false;
     }
 
-    // 如果在 CEFR 词库中
-    const entry = getWordEntry(lemma);
+    // 如果在 CEFR 词库中（词形还原查不到时，回退查原词，如 writer→writ 失败时查 writer）
+    const entry = getWordEntry(lemma) || getWordEntry(cleaned);
     if (!entry) {
       // 不在词库中的词 → 默认不标注（可能是专有名词、缩写等）
       return false;
@@ -74,7 +74,7 @@ export class WordMatcher {
     if (!cleaned) return { lemma: word };
 
     const lemma = lemmatize(cleaned);
-    const entry = getWordEntry(lemma);
+    const entry = getWordEntry(lemma) || getWordEntry(cleaned);
 
     return {
       lemma,
@@ -153,7 +153,10 @@ export class WordMatcher {
 
     const unknownWords = unknownList.length;
     const knownWords = knownList.length;
-    const coverage = uniqueWords > 0 ? Math.round((knownWords / uniqueWords) * 100) : 100;
+    // 修复：coverage 分母只统计"已识别"的词（熟词+生词），
+    // 旧实现用 uniqueWords（含大量不在词库的专有名词/缩写）导致覆盖率严重失真
+    const recognized = knownWords + unknownWords;
+    const coverage = recognized > 0 ? Math.round((knownWords / recognized) * 100) : 100;
 
     // 根据生词/熟词分布推断建议水平
     const suggestedLevel = this.estimateSuggestedLevel(levelDistribution, knownWords, uniqueWords);

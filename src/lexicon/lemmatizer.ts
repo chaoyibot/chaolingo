@@ -100,6 +100,20 @@ const IRREGULAR_PAIRS: [string, string][] = [
   ['tells', 'tell'], ['thinks', 'think'], ['throws', 'throw'],
   ['understands', 'understand'], ['wakes', 'wake'], ['wears', 'wear'],
   ['wins', 'win'], ['winds', 'wind'], ['writes', 'write'],
+
+  // -ing 形式（五字母及以下的短词：going/being/doing 等）
+  ['going', 'go'], ['being', 'be'], ['doing', 'do'],
+  ['dying', 'die'], ['lying', 'lie'],
+  ['seeing', 'see'], ['saying', 'say'],
+  ['tying', 'tie'], ['vying', 'vie'],
+
+  // -ied / -ied 特殊形式（ie→y 变形的动词）
+  ['died', 'die'], ['lied', 'lie'], ['tied', 'tie'],
+  ['tries', 'try'], ['tried', 'try'],
+  ['carries', 'carry'], ['carried', 'carry'],
+  ['studies', 'study'], ['studied', 'study'],
+  ['worries', 'worry'], ['worried', 'worry'],
+  ['hurries', 'hurry'], ['hurried', 'hurry'],
 ];
 
 // 构建运行时 Map (避免 TypeScript 编译时重复 key 检测)
@@ -131,6 +145,18 @@ const NOUN_PAIRS: [string, string][] = [
   ['curricula', 'curriculum'], ['indices', 'index'],
   ['vertices', 'vertex'], ['matrices', 'matrix'],
   ['appendices', 'appendix'],
+
+  // -ies 复数误伤保护（单数以 e 结尾，不是 y 结尾）
+  ['movies', 'movie'], ['ties', 'tie'], ['pies', 'pie'],
+  ['dies', 'die'], ['lies', 'lie'], ['fries', 'fry'],
+  ['replies', 'reply'], ['supplies', 'supply'],
+
+  // 以 s 结尾的不可数/单数名词保护（避免被 -s 规则误伤）
+  ['this', 'this'], ['news', 'news'], ['means', 'means'],
+  ['series', 'series'], ['species', 'species'],
+  ['maths', 'maths'], ['physics', 'physics'], ['economics', 'economics'],
+  ['statistics', 'statistics'], ['gymnastics', 'gymnastics'],
+  ['politics', 'politics'], ['athletics', 'athletics'],
 ];
 
 const nounMap = new Map<string, string>(NOUN_PAIRS);
@@ -190,8 +216,15 @@ export function lemmatize(word: string): string {
   if (lower.endsWith('ing') && lower.length > 5) {
     const stem = lower.slice(0, -3);
     if (stem.length >= 2 && stem[stem.length - 1] === stem[stem.length - 2]) {
+      // 双写辅音：running → run, sitting → sit
       return stem.slice(0, -1);
     }
+    if (/[aeiouy]$/.test(stem)) {
+      // 词干以元音/y 结尾：playing→play, flying→fly, studying→study
+      // （seeing→see 也在不规则表中优先命中）
+      return stem;
+    }
+    // e 结尾动词去 e 加 ing：making → make, having → have
     return stem + 'e';
   }
   if (lower.endsWith('s') && !lower.endsWith('ss') && lower.length > 3) {
@@ -205,14 +238,20 @@ export function lemmatize(word: string): string {
   if (lower.endsWith('er') && lower.length > 4) {
     const stem = lower.slice(0, -2);
     if (stem.length >= 2 && stem[stem.length - 1] === stem[stem.length - 2]) {
-      return stem.slice(0, -1);
+      return stem.slice(0, -1); // bigger → big, runner → run
+    }
+    if (stem.endsWith('i')) {
+      return stem.slice(0, -1) + 'y'; // happier → happy, easier → easy
     }
     return stem;
   }
   if (lower.endsWith('est') && lower.length > 5) {
     const stem = lower.slice(0, -3);
     if (stem.length >= 2 && stem[stem.length - 1] === stem[stem.length - 2]) {
-      return stem.slice(0, -1);
+      return stem.slice(0, -1); // biggest → big
+    }
+    if (stem.endsWith('i')) {
+      return stem.slice(0, -1) + 'y'; // happiest → happy, easiest → easy
     }
     return stem;
   }

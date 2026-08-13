@@ -14,6 +14,8 @@ import {
 } from '../storage/unknown-words';
 import { getLevel, setLevel, recordLearnedToday, getTodayLearned, getTotalLearned } from '../storage/stats';
 import { getCachedTranslations, saveTranslations, getCacheSize } from '../storage/ai-translations';
+import { lemmatize } from '../lexicon/lemmatizer';
+import { getWordEntry } from '../lexicon/cefr';
 
 // ─── DeepSeek AI Translation ──────────────────────────────────────────────────
 
@@ -167,8 +169,8 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 // ─── Message Handler ─────────────────────────────────────────────────────────
 
 chrome.runtime.onMessage.addListener(
-  (message: MessageRequest, _sender: chrome.runtime.MessageSender, sendResponse: (response: MessageResponse) => void) => {
-    handleMessage(message)
+  (message: MessageRequest, sender: chrome.runtime.MessageSender, sendResponse: (response: MessageResponse) => void) => {
+    handleMessage(message, sender)
       .then((response) => sendResponse(response))
       .catch((error) => {
         console.error('[ChaoLingo] Message handler error:', error);
@@ -178,7 +180,7 @@ chrome.runtime.onMessage.addListener(
   }
 );
 
-async function handleMessage(message: MessageRequest): Promise<MessageResponse> {
+async function handleMessage(message: MessageRequest, sender?: chrome.runtime.MessageSender): Promise<MessageResponse> {
   const { type, payload } = message;
 
   switch (type) {
@@ -246,6 +248,7 @@ async function handleMessage(message: MessageRequest): Promise<MessageResponse> 
       }
       const knownSet = await getKnownWords();
       const userLevel = await getLevel();
+      const pageUrl = sender?.tab?.url || '';
 
       const unknownWords: Array<{ word: string; translation: string }> = [];
       const knownWords: string[] = [];
@@ -256,10 +259,14 @@ async function handleMessage(message: MessageRequest): Promise<MessageResponse> 
         const word = rawWord.toLowerCase().trim();
         if (word.length < 2 || /^[0-9\s.,!?;:()\-"'\[\]]+$/.test(word)) continue;
 
-        if (knownSet.has(word)) {
+        // 修复：熟词判断也做词形还原（页面出现 "going" 而用户已知 "go" 时应视为熟词）
+        const lemma = lemmatize(word);
+        if (knownSet.has(word) || knownSet.has(lemma)) {
           knownWords.push(word);
         } else {
-          const translation = lookupWord(word);
+          // 优先查词库（按词形还原后的形式，查不到再试原词）
+          const entry = getWordEntry(lemma) || getWordEntry(word);
+          const translation = entry?.translation || lookupWord(word);
           unknownWords.push({ word, translation: translation || '' });
           if (!translation) untranslated.push(word);
         }
@@ -292,12 +299,15 @@ async function handleMessage(message: MessageRequest): Promise<MessageResponse> 
         }
       }
 
-      // Automatically save unknown words to storage
-      if (unknownWords.length > 0) {
-        const entries: WordEntry[] = unknownWords.map((w) => ({
+      // 修复：只保存有翻译的生词，避免 unknown_words 被空翻译词（专有名词、
+      // 人名、无 AI key 时的漏译词）无限膨胀
+      const saveable = unknownWords.filter((w) => w.translation && w.translation.trim().length > 0);
+      if (saveable.length > 0) {
+        const entries: WordEntry[] = saveable.map((w) => ({
           word: w.word,
           translation: w.translation,
           level: userLevel,
+          page: pageUrl, // 修复：记录来源页面（此前因 background 无 window 对象，page 恒为空）
           timestamp: Date.now(),
           source: 'reading',
         }));

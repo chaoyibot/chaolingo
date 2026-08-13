@@ -49,87 +49,119 @@ export function toggleTranslation(enabled: boolean): void {
 }
 
 /**
+ * 转义正则特殊字符
+ */
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * 标注单个文本节点中的多个词（一次扫描，支持同一节点的多个生词）。
+ *
+ * 关键修复：
+ * 1. 单词边界匹配：用 (?<![a-z'])(?![a-z']) 确保 "cat" 不会误标进 "scatter"
+ * 2. 多词一次处理：同一文本节点内的所有词在同一轮完成，避免旧实现
+ *    里"第一个词替换节点后，后续词因 annotatedNodes 保护被跳过"的问题
+ * 3. 重叠匹配取更长词优先（如 "run" 与 "running" 同时出现时）
+ */
+export function annotateTextNode(
+  textNode: Text,
+  words: Array<{ word: string; translation: string }>
+): void {
+  if (!annotationEnabled) return;
+  if (annotatedNodes.has(textNode)) return;
+
+  const text = textNode.textContent || '';
+  if (!text) return;
+
+  const parent = textNode.parentElement;
+  if (!parent) return;
+  if (isInsideAnnotation(textNode)) return;
+
+  // 收集所有匹配（带单词边界）
+  const matches: Array<{ start: number; end: number; word: string; translation: string }> = [];
+  const seenSpans = new Set<string>();
+
+  for (const { word, translation } of words) {
+    if (!word || !translation) continue;
+    const lowerWord = word.toLowerCase();
+    // 防止重复词（同一节点同一词只处理一次）
+    const spanKey = `${lowerWord}::${translation}`;
+    if (seenSpans.has(spanKey)) continue;
+    seenSpans.add(spanKey);
+
+    const re = new RegExp(
+      `(?<![a-z'])(?:${escapeRegExp(lowerWord)})(?![a-z'])`,
+      'gi'
+    );
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      matches.push({
+        start: m.index,
+        end: m.index + m[0].length,
+        word: m[0],
+        translation,
+      });
+      // 防止零宽度匹配死循环（这里不可能，但保持防御）
+      if (re.lastIndex === m.index) re.lastIndex++;
+    }
+  }
+
+  if (matches.length === 0) return;
+
+  // 排序：先按位置，长词优先（保证 "running" 优先于 "run"）
+  matches.sort((a, b) => a.start - b.start || b.end - a.end);
+
+  // 去重叠：保留第一个匹配，跳过与其重叠的后续匹配
+  const nonOverlap: typeof matches = [];
+  let lastEnd = -1;
+  for (const m of matches) {
+    if (m.start >= lastEnd) {
+      nonOverlap.push(m);
+      lastEnd = m.end;
+    }
+  }
+
+  // 从后往前替换，保证前面的索引不受影响
+  for (let i = nonOverlap.length - 1; i >= 0; i--) {
+    const m = nonOverlap[i];
+
+    // 用 splitText 精确定位，避免破坏相邻文本
+    let node: Text = textNode;
+    if (m.end < node.textContent!.length) {
+      node.splitText(m.end);
+    }
+    if (m.start > 0) {
+      node = node.splitText(m.start) as Text;
+    }
+
+    // 此时 node 正好是匹配词本身
+    const annotationSpan = document.createElement('span');
+    annotationSpan.className = ANNOTATION_CLASS;
+    annotationSpan.setAttribute(ANNOTATION_DATA_ATTR, m.word.toLowerCase());
+    annotationSpan.textContent = m.word;
+    annotationSpan.title = m.translation;
+
+    const transSpan = document.createElement('span');
+    transSpan.className = 'cl-translation';
+    transSpan.textContent = `(${m.translation})`;
+
+    node.replaceWith(annotationSpan, transSpan);
+  }
+
+  annotatedNodes.add(textNode);
+}
+
+/**
  * Annotate a single word occurrence inside a text node.
  * Wraps the word in a <span class="cl-annotation"> with a ruby-style translation following it.
- *
- * Strategy:
- * 1. Find the word within the text node's content (case-insensitive)
- * 2. Split the text node around the match
- * 3. Insert the annotation span and translation in between
- * 4. Preserve surrounding whitespace
  */
 export function annotateWord(
   textNode: Text,
   word: string,
   translation: string
 ): void {
-  if (!annotationEnabled) return;
-  if (annotatedNodes.has(textNode)) return;
-
-  const text = textNode.textContent || '';
-  const lowerText = text.toLowerCase();
-  const lowerWord = word.toLowerCase();
-
-  if (!lowerText.includes(lowerWord)) return;
-
-  const parent = textNode.parentElement;
-  if (!parent) return;
-
-  // If this text node is inside an already-annotated span, skip
-  if (isInsideAnnotation(textNode)) return;
-
-  const fragment = document.createDocumentFragment();
-  let remaining = text;
-  let searchFrom = 0;
-
-  // Process all occurrences of the word in this text node
-  while (searchFrom < remaining.length) {
-    const idx = remaining.toLowerCase().indexOf(lowerWord, searchFrom);
-
-    if (idx === -1) {
-      // No more matches: append remaining text
-      fragment.appendChild(document.createTextNode(remaining.slice(searchFrom)));
-      break;
-    }
-
-    // Text before the match
-    if (idx > searchFrom) {
-      fragment.appendChild(document.createTextNode(remaining.slice(searchFrom, idx)));
-    }
-
-    // The matched word (preserve original casing)
-    const matchedText = remaining.slice(idx, idx + word.length);
-
-    // Create the annotation span
-    const annotationSpan = document.createElement('span');
-    annotationSpan.className = ANNOTATION_CLASS;
-    annotationSpan.setAttribute(ANNOTATION_DATA_ATTR, lowerWord);
-    annotationSpan.textContent = matchedText;
-
-    // Add a title tooltip with translation
-    annotationSpan.title = translation;
-
-    // Add the translation as a small superscript-like element
-    const transSpan = document.createElement('span');
-    transSpan.className = 'cl-translation';
-    transSpan.textContent = `(${translation})`;
-
-    // If the word is followed by punctuation, include it in the annotation
-    fragment.appendChild(annotationSpan);
-    fragment.appendChild(transSpan);
-
-    searchFrom = idx + word.length;
-  }
-
-  // Only replace if we actually made changes
-  if (fragment.childNodes.length > 0) {
-    // Check if the fragment has a different structure than just one text node
-    const childCount = fragment.childNodes.length;
-    if (childCount > 1 || !(fragment.firstChild instanceof Text && fragment.firstChild.textContent === text)) {
-      parent.replaceChild(fragment, textNode);
-      annotatedNodes.add(textNode);
-    }
-  }
+  annotateTextNode(textNode, [{ word, translation }]);
 }
 
 /**
@@ -148,7 +180,7 @@ function isInsideAnnotation(node: Node): boolean {
 
 /**
  * Process a batch of word annotations on a page.
- * @param textNodes Array of {node, word, translation} to annotate
+ * @param annotations Array of {node, word, translation} to annotate
  */
 export function annotateBatch(
   annotations: Array<{ node: Text; word: string; translation: string }>
@@ -164,10 +196,9 @@ export function annotateBatch(
   }
 
   for (const [node, words] of nodeMap) {
-    // For each node, annotate word by word
-    for (const { word, translation } of words) {
-      annotateWord(node, word, translation);
-    }
+    // 一次处理该节点上的所有词（修复：旧实现循环调用 annotateWord，
+    // 第一个词替换节点后，后续词因 annotatedNodes 保护被跳过）
+    annotateTextNode(node, words);
   }
 }
 

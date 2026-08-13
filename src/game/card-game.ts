@@ -117,6 +117,15 @@ export class CardGameEngine {
    */
   answer(isKnown: boolean): { correctStreak: number; level: string; done: boolean; showMeaning: boolean } {
     const currentCard = this.queue[this.currentIndex];
+    // 修复：防御 —— 游戏已结束或索引越界时调用 answer 不再崩溃
+    if (!currentCard || this.isDone()) {
+      return {
+        correctStreak: this.correctStreak,
+        level: LEVEL_ORDER[this.currentLevel],
+        done: true,
+        showMeaning: false,
+      };
+    }
     this.totalAnswered++;
 
     if (isKnown) {

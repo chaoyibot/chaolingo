@@ -141,6 +141,11 @@ async function analyzePage(): Promise<void> {
     });
 
     console.log(`[ChaoLingo] Page analyzed: ${data.knownCount} known, ${data.unknownCount} unknown`);
+
+    // 修复：分析完成后统一刷新页面标注（覆盖首次加载/水平变化/页面内容变化三条路径）
+    if (isAnnotationEnabled()) {
+      applyAnnotations();
+    }
   } catch (err) {
     console.error('[ChaoLingo] analyzePage error:', err);
   } finally {
@@ -200,7 +205,7 @@ function injectUI(): void {
         currentLevel = levels[newIdx];
         await sendMessage('SET_USER_LEVEL', { level: currentLevel });
         updateLevel(currentLevel);
-        await analyzePage();
+        await analyzePage(); // analyzePage 内部会统一刷新标注
       }
     },
     onOpenSidebar: () => {
@@ -225,9 +230,9 @@ function injectUI(): void {
       closeSidebar();
     },
   });
-  // 设置初始状态 - 默认关闭翻译
+  // 设置初始状态 - 与 annotator 默认值一致（默认开启翻译）
   updateLevel(currentLevel);
-  setToggleState(false);
+  setToggleState(true);
 }
 
 // ─── Mutation Observer (fixed) ─────────────────────────────────────────────

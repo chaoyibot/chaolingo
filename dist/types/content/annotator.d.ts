@@ -13,19 +13,26 @@ export declare function isAnnotationEnabled(): boolean;
  */
 export declare function toggleTranslation(enabled: boolean): void;
 /**
+ * 标注单个文本节点中的多个词（一次扫描，支持同一节点的多个生词）。
+ *
+ * 关键修复：
+ * 1. 单词边界匹配：用 (?<![a-z'])(?![a-z']) 确保 "cat" 不会误标进 "scatter"
+ * 2. 多词一次处理：同一文本节点内的所有词在同一轮完成，避免旧实现
+ *    里"第一个词替换节点后，后续词因 annotatedNodes 保护被跳过"的问题
+ * 3. 重叠匹配取更长词优先（如 "run" 与 "running" 同时出现时）
+ */
+export declare function annotateTextNode(textNode: Text, words: Array<{
+    word: string;
+    translation: string;
+}>): void;
+/**
  * Annotate a single word occurrence inside a text node.
  * Wraps the word in a <span class="cl-annotation"> with a ruby-style translation following it.
- *
- * Strategy:
- * 1. Find the word within the text node's content (case-insensitive)
- * 2. Split the text node around the match
- * 3. Insert the annotation span and translation in between
- * 4. Preserve surrounding whitespace
  */
 export declare function annotateWord(textNode: Text, word: string, translation: string): void;
 /**
  * Process a batch of word annotations on a page.
- * @param textNodes Array of {node, word, translation} to annotate
+ * @param annotations Array of {node, word, translation} to annotate
  */
 export declare function annotateBatch(annotations: Array<{
     node: Text;
