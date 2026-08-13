@@ -1,6 +1,6 @@
 {
   "name": "chaolingo",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "type": "module",
   "description": "SR Reader - 智能生词阅读浏览器插件，自动识别不认识的英文单词并标注中文释义",
   "private": true,

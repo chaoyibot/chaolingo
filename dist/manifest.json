@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ChaoLingo - 智能生词阅读器",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "自动识别英文网页中你不认识的单词，标注中文释义，配合卡片游戏建立个性化词库，沉浸式提升英语阅读能力",
   "permissions": [
     "storage",
