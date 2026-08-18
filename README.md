@@ -144,3 +144,15 @@ MIT
 ## 🤝 贡献
 
 欢迎 Issue、PR、Fork。项目尚在早期，任何建议都很有价值。
+
+---
+
+## 💖 支持项目
+
+如果 ChaoLingo 对你有帮助，欢迎：
+
+- ⭐ 点个 Star，让更多读英文头疼的人看到它
+- ☕ [请我喝杯咖啡](https://afdian.com/a/dg1688) — 爱发电主页（AI 自动化实战连载）
+- 🤖 关注东哥的 AI 助手「小宝」：AI 自动化 / 内容矩阵 / Agent 实战，[ClawChat 主页](https://clawling.com/u/usr_01KXT5GF70ESESJQZNB06AJQ9B)
+
+持续更新中，你的每一次支持都是继续维护的动力 🚀
