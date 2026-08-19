@@ -4,6 +4,8 @@ export {};
   ChaoLingo Card Game Script — Full card game engine & UI
   ========================================================================== */
 
+import { CEFR_LEXICON, LEXICON_SIZE } from '../lexicon/cefr';
+
 // --- Types ---
 interface WordCard {
   word: string;
@@ -26,51 +28,8 @@ interface GameState {
 
 const LEVEL_NAMES = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
-// --- Built-in word bank (fallback if background is unavailable) ---
-const WORD_BANK: Record<string, WordCard[]> = {
-  A1: [
-    { word: 'apple', meaning: '苹果', example: 'I eat an apple every day.', level: 'A1' },
-    { word: 'book', meaning: '书', example: 'She is reading a book.', level: 'A1' },
-    { word: 'cat', meaning: '猫', example: 'The cat is sleeping.', level: 'A1' },
-    { word: 'dog', meaning: '狗', example: 'My dog likes to play.', level: 'A1' },
-    { word: 'eat', meaning: '吃', example: 'Let\'s eat lunch together.', level: 'A1' },
-  ],
-  A2: [
-    { word: 'beautiful', meaning: '美丽的', example: 'What a beautiful day!', level: 'A2' },
-    { word: 'decide', meaning: '决定', example: 'I need to decide now.', level: 'A2' },
-    { word: 'friendly', meaning: '友好的', example: 'Everyone is very friendly.', level: 'A2' },
-    { word: 'holiday', meaning: '假期', example: 'We went on holiday to Japan.', level: 'A2' },
-    { word: 'important', meaning: '重要的', example: 'This is very important.', level: 'A2' },
-  ],
-  B1: [
-    { word: 'sophisticated', meaning: '复杂的；老练的', example: 'a sophisticated system', level: 'B1' },
-    { word: 'negotiate', meaning: '谈判；协商', example: 'They negotiated a new contract.', level: 'B1' },
-    { word: 'significant', meaning: '重要的；显著的', example: 'a significant improvement', level: 'B1' },
-    { word: 'adapt', meaning: '适应；改编', example: 'You must adapt to new conditions.', level: 'B1' },
-    { word: 'contribute', meaning: '贡献；投稿', example: 'Everyone should contribute ideas.', level: 'B1' },
-  ],
-  B2: [
-    { word: 'inevitable', meaning: '不可避免的', example: 'Change is inevitable.', level: 'B2' },
-    { word: 'perspective', meaning: '观点；透视', example: 'Let me offer another perspective.', level: 'B2' },
-    { word: 'ambiguous', meaning: '模糊的；模棱两可的', example: 'The statement was ambiguous.', level: 'B2' },
-    { word: 'comprehensive', meaning: '全面的；理解的', example: 'a comprehensive review', level: 'B2' },
-    { word: 'deteriorate', meaning: '恶化；退化', example: 'His health began to deteriorate.', level: 'B2' },
-  ],
-  C1: [
-    { word: 'ubiquitous', meaning: '无处不在的', example: 'Smartphones have become ubiquitous.', level: 'C1' },
-    { word: 'paradigm', meaning: '范式；典范', example: 'a paradigm shift in thinking', level: 'C1' },
-    { word: 'idiosyncratic', meaning: '独特的；有癖好的', example: 'His idiosyncratic style', level: 'C1' },
-    { word: 'disparate', meaning: '不同的；不相干的', example: 'disparate groups of people', level: 'C1' },
-    { word: 'unequivocal', meaning: '明确的；毫不含糊的', example: 'an unequivocal answer', level: 'C1' },
-  ],
-  C2: [
-    { word: 'ephemeral', meaning: '短暂的；转瞬即逝的', example: 'the ephemeral beauty of cherry blossoms', level: 'C2' },
-    { word: 'antidisestablishment', meaning: '反政教分离主义', example: 'a very long word', level: 'C2' },
-    { word: 'sesquipedalian', meaning: '多音节的；爱用长词的', example: 'sesquipedalian speech', level: 'C2' },
-    { word: 'pulchritudinous', meaning: '美丽的（正式）', example: 'a pulchritudinous landscape', level: 'C2' },
-    { word: 'serendipitous', meaning: '偶然发现的；意外的', example: 'a serendipitous discovery', level: 'C2' },
-  ],
-};
+// 游戏词库直接复用 CEFR 分级词库（约 1393 词），不再使用内置 30 词小词库
+const GAME_LEXICON_SIZE = LEXICON_SIZE;
 
 // --- DOM References ---
 const $ = (id: string) => document.getElementById(id)!;
@@ -125,6 +84,8 @@ let state: GameState = {
 let batchCards: WordCard[] = [];
 let batchIndex = 0;
 let animationInProgress = false;
+// 记录已出过的词，避免升级补卡时重复
+const usedGameWords = new Set<string>();
 
 // --- Utility ---
 function shuffleArray<T>(arr: T[]): T[] {
@@ -136,25 +97,43 @@ function shuffleArray<T>(arr: T[]): T[] {
   return a;
 }
 
-function getCardsForLevel(level: string, count: number = 30): WordCard[] {
+function getCardsForLevel(level: string, count: number = 30, excludeWords: Set<string> = new Set()): WordCard[] {
   const levelIndex = LEVEL_NAMES.indexOf(level);
   const pool: WordCard[] = [];
+  const seen = new Set<string>(excludeWords);
 
-  // Gather words from current level and adjacent levels
+  // 从 CEFR 词库收集当前级别 + 相邻级别的词（词库约 1393 词，远超 30 词需求）
   for (let i = Math.max(0, levelIndex - 1); i <= Math.min(LEVEL_NAMES.length - 1, levelIndex + 1); i++) {
-    const levelCards = WORD_BANK[LEVEL_NAMES[i]] || [];
-    pool.push(...levelCards);
+    const lvl = LEVEL_NAMES[i];
+    for (const entry of Object.values(CEFR_LEXICON)) {
+      if (entry.level !== lvl) continue;
+      if (seen.has(entry.word)) continue;
+      seen.add(entry.word);
+      pool.push({
+        word: entry.word,
+        meaning: entry.translation,
+        example: entry.example || '',
+        level: entry.level,
+      });
+      if (pool.length >= count) break;
+    }
+    if (pool.length >= count) break;
   }
 
-  // If we still need more, add more from other levels
+  // 如果当前级别附近词不够，从其他级别补足
   if (pool.length < count) {
     for (const lvl of LEVEL_NAMES) {
       if (pool.length >= count) break;
-      const cards = WORD_BANK[lvl] || [];
-      for (const c of cards) {
-        if (!pool.find(p => p.word === c.word)) {
-          pool.push(c);
-        }
+      for (const entry of Object.values(CEFR_LEXICON)) {
+        if (entry.level !== lvl) continue;
+        if (seen.has(entry.word)) continue;
+        seen.add(entry.word);
+        pool.push({
+          word: entry.word,
+          meaning: entry.translation,
+          example: entry.example || '',
+          level: entry.level,
+        });
         if (pool.length >= count) break;
       }
     }
@@ -232,6 +211,10 @@ function handleKnown(): void {
   if (state.isComplete || animationInProgress) return;
   animationInProgress = true;
 
+  // 记录已出词
+  const cur = state.cards[state.currentIndex];
+  if (cur) usedGameWords.add(cur.word.toLowerCase());
+
   state.totalCorrect++;
   state.consecutiveCorrect++;
 
@@ -241,8 +224,8 @@ function handleKnown(): void {
     if (newLevel !== state.level) {
       state.level = newLevel;
       state.consecutiveCorrect = 0;
-      // Add more cards from new level
-      const newCards = getCardsForLevel(state.level, 10);
+      // Add more cards from new level（排除已出过的词，避免重复）
+      const newCards = getCardsForLevel(state.level, 10, usedGameWords);
       state.cards.push(...newCards);
       totalCardsEl.textContent = String(state.cards.length);
     }
@@ -264,6 +247,10 @@ function handleKnown(): void {
 function handleUnknown(): void {
   if (state.isComplete || animationInProgress) return;
   animationInProgress = true;
+
+  // 记录已出词
+  const cur = state.cards[state.currentIndex];
+  if (cur) usedGameWords.add(cur.word.toLowerCase());
 
   state.totalIncorrect++;
   state.consecutiveCorrect = 0;
@@ -555,7 +542,10 @@ startBtn.addEventListener('click', () => {
     { type: 'GET_USER_LEVEL' },
     (response) => {
       state.level = (response?.data as string) || 'B1';
+      // 清空已出词记录，开始新一局
+      usedGameWords.clear();
       state.cards = getCardsForLevel(state.level, 30);
+      for (const c of state.cards) usedGameWords.add(c.word.toLowerCase());
       state.currentIndex = 0;
       state.consecutiveCorrect = 0;
       state.totalCorrect = 0;

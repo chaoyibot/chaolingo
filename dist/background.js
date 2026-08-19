@@ -1902,8 +1902,26 @@ function buildLexicon(level, words) {
 }
 buildLexicon('A1', A1_WORDS);
 buildLexicon('A2', A2_WORDS);
-// B1_WORDS 包含 B1-C2 级别的高阶词汇
-buildLexicon('B1', B1_WORDS);
+// B1_WORDS 包含 B1-C2 级别的高阶词汇：按词长粗分难度（长词多为高阶词），
+// 让 B2/C1/C2 级别也有词可出，避免游戏升级后无词可用。
+// 规则：≤6字符 → B1；7-8字符 → B2；9-11字符 → C1；≥12字符 → C2
+const B1_B2 = [];
+const B1_C1 = [];
+const B1_C2 = [];
+for (const w of B1_WORDS) {
+    const len = w[0].length;
+    if (len >= 12)
+        B1_C2.push(w);
+    else if (len >= 9)
+        B1_C1.push(w);
+    else if (len >= 7)
+        B1_B2.push(w);
+    else
+        buildLexicon('B1', [w]);
+}
+buildLexicon('B2', B1_B2);
+buildLexicon('C1', B1_C1);
+buildLexicon('C2', B1_C2);
 /**
  * 获取单词的 CEFR 条目
  */
