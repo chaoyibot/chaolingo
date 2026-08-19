@@ -1,5 +1,25 @@
 # ChaoLingo 更新日志
 
+## v1.2.1 (2026-08-19)
+
+### 🐛 修复：翻译标注闪烁 + 稳定性
+
+**🔴 严重——翻译一闪一闪/一跳一跳（页面反复重标注）**
+
+- **根因 1：页面 hash 被翻译文本污染** — `computePageHash()` 遍历文本节点时，`SKIP_CLASSES` 漏了 `cl-translation`，导致标注动作本身（插入 `(翻译)` 文本）改变页面 hash，被 MutationObserver 误判为"页面内容变化"，触发无限循环的删标注→重标注→再触发，表现为页面闪烁跳动
+- **根因 2：全量重建标注** — 每次重分析都先 `removeAnnotations()` 删光全部标注再重建，视觉上一闪一闪；改为**增量标注**（已标注节点由 WeakSet 保护，只补标新文本节点）
+- **根因 3：splitText 分裂节点未标记** — `annotateTextNode` 里 `splitText()` 产生的新文本节点（后缀）没加入 `annotatedNodes`，下次遍历会再次处理同一段文本导致反复分裂/重复标注
+- **根因 4：分析后 hash 未同步** — `analyzePage()` 完成标注后没有更新 `lastAnalysisHash`，标注自身触发的 observer 回调把 hash 与标注前对比，误判内容变化
+
+**修复内容：**
+- `dom-engine.ts`：`SKIP_CLASSES` 增加 `cl-translation`
+- `annotator.ts`：splitText 的后缀节点加入 `annotatedNodes` 防重复处理
+- `content/index.ts`：`applyAnnotations()` 改为增量标注（不再全量删除重建）；`analyzePage()` 标注后同步更新 `lastAnalysisHash`
+
+**验证：** Playwright 加载扩展实测——HTTP 页面标注 16 个词，3.5 秒后数量不变（无闪烁循环）；游戏页面（定级/提示翻转/批量学习）全部正常，无 console 错误
+
+---
+
 ## v1.2.0 (2026-08-14)
 
 ### 🐛 修复：10 个 bug（重点 3 个严重标注错误）

@@ -129,7 +129,9 @@ export function annotateTextNode(
     // 用 splitText 精确定位，避免破坏相邻文本
     let node: Text = textNode;
     if (m.end < node.textContent!.length) {
-      node.splitText(m.end);
+      // splitText 返回的新节点（后缀）也标记为已处理，防止下次遍历再次分裂
+      const suffix = node.splitText(m.end);
+      annotatedNodes.add(suffix);
     }
     if (m.start > 0) {
       node = node.splitText(m.start) as Text;
@@ -149,6 +151,7 @@ export function annotateTextNode(
     node.replaceWith(annotationSpan, transSpan);
   }
 
+  // 标记原节点（可能已被 split 成前缀留在 DOM 中）
   annotatedNodes.add(textNode);
 }
 

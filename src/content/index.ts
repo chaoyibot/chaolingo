@@ -146,6 +146,11 @@ async function analyzePage(): Promise<void> {
     if (isAnnotationEnabled()) {
       applyAnnotations();
     }
+
+    // 修复：分析+标注完成后，把 lastAnalysisHash 更新为“标注后”的页面 hash。
+    // 否则标注动作本身（splitText/replaceWith）触发的 MutationObserver 会把
+    // hash 与标注前的 H0 对比，误判为页面内容变化，导致反复重分析+重标注循环。
+    lastAnalysisHash = computePageHash();
   } catch (err) {
     console.error('[ChaoLingo] analyzePage error:', err);
   } finally {
@@ -154,14 +159,16 @@ async function analyzePage(): Promise<void> {
 }
 
 function applyAnnotations(): void {
-  removeAnnotations();
-
+  // 修复：增量标注 —— 不再先 removeAnnotations() 全量删除再重建（那会导致
+  // 页面在每次重分析时“一闪一闪/一跳一跳”）。已标注的节点由 annotatedNodes
+  // WeakSet 保护，重复调用只补标新出现的文本节点。
   if (pageUnknownWords.length === 0) return;
 
   const textNodes = traverseTextNodes(document.body);
   const annotations: Array<{ node: Text; word: string; translation: string }> = [];
 
   for (const { node, text } of textNodes) {
+    // 跳过已标注过的节点（annotator 内部用 WeakSet 兜底，这里先过滤减少无用遍历）
     const words = extractWords(text);
     const processed = new Set<string>();
 

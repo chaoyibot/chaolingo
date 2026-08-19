@@ -38,6 +38,7 @@ const SKIP_TAGS = new Set([
 
 const SKIP_CLASSES = [
   'cl-annotation',
+  'cl-translation',
   'cl-toolbar',
   'cl-sidebar',
   'cl-sidebar-overlay',
